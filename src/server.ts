@@ -262,7 +262,11 @@ app.post('/ask', async (req: Request, res: Response) => {
             logEntry.tools_called.push(name);
             logEntry.tool_inputs.push({ tool: name, args });
 
-            if (name === 'queryTransactions' || name === 'addTransactions') {
+            if (
+              name === 'queryTransactions' ||
+              name === 'addTransactions' ||
+              name === 'forecastSpending'
+            ) {
               logEntry.db_tables_read.push('transactions');
             } else if (name === 'analyzeInvestments') {
               if (String(args?.analyze_portfolio).toLowerCase() === 'true') {

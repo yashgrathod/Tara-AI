@@ -5,6 +5,7 @@ import {
   createAddTransactionsTool,
   type SessionDatasetContext,
 } from '../../tools/add-transactions.js';
+import { createForecastSpendingTool } from '../../tools/forecast-spending.js';
 import { DEMO_DATASET_ID } from '../../db/schema.js';
 import { getPrimaryModel } from '../model.js';
 
@@ -33,7 +34,8 @@ RULES:
 7. SUBSCRIPTIONS: When asked about recurring charges or subscriptions, call queryTransactions with detectRecurring="true".
 8. VISUALIZATION REQUESTS: If the user asks for a chart, pie chart, bar chart, or breakdown, output the data strictly as a clean Markdown table (the UI automatically renders interactive bar/pie charts from the table — do NOT draw ASCII block charts).
 9. NO EMOJIS: Never include emojis or pictographic symbols anywhere in your response. Use plain text and clean Markdown headings/bullets only.
-10. ADDING DATA IN CHAT: If the user asks to add, append, log, or record transactions (including items mentioned in earlier messages of the conversation), call addTransactions immediately using positive amounts (> 0) for spending/investments/money paid out, negative amounts (< 0) ONLY for money received/refunds, and omit date (or pass null) when no date was given so it defaults to ${today.iso}.`;
+10. ADDING DATA IN CHAT: If the user asks to add, append, log, or record transactions (including items mentioned in earlier messages of the conversation), call addTransactions immediately using positive amounts (> 0) for spending/investments/money paid out, negative amounts (< 0) ONLY for money received/refunds, and omit date (or pass null) when no date was given so it defaults to ${today.iso}.
+11. FORECASTS & PREDICTIONS: If the user asks to predict, forecast, project, or estimate future spending or future increases (e.g. "predict 2027", "can you think for the increase?", "estimate next month/year with inflation"), ALWAYS call forecastSpending. Present historical actuals first, then clearly label Trend-Based, Inflation-Adjusted, and Blended projections (explaining the observed growth and inflation rate assumptions — never claim a projection is an actual historical record).`;
 }
 
 export function createTaraAgent(
@@ -58,6 +60,7 @@ export function createTaraAgent(
       queryTransactions: createQueryTransactionsTool(() => sessionCtx.datasetId),
       analyzeInvestments: createAnalyzeInvestmentsTool(() => sessionCtx.datasetId),
       addTransactions: createAddTransactionsTool(sessionCtx),
+      forecastSpending: createForecastSpendingTool(() => sessionCtx.datasetId),
     },
   });
 }

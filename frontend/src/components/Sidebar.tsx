@@ -10,6 +10,7 @@ import {
   BarChart3,
   Repeat,
   TrendingUp,
+  LineChart,
 } from 'lucide-react';
 import type { BackendConnectionState, HealthResponse } from '../types';
 import { formatDateDMY } from '../utils/format';
@@ -141,6 +142,14 @@ export default function Sidebar({
       { label: 'PERIOD / M-O-M', query: compareQuery, Icon: ArrowLeftRight },
       { label: 'TOP CATEGORIES', query: topCatsQuery, Icon: BarChart3 },
       { label: 'SUBSCRIPTIONS', query: 'Which recurring subscriptions do I have?', Icon: Repeat },
+      {
+        label: 'SPEND FORECAST',
+        query:
+          timelineMode === 'all'
+            ? 'Predict my spending for next year based on historical trends and inflation.'
+            : `Predict my spending for ${parseInt(selectedYear, 10) + 1} based on ${selectedYear} trends and inflation.`,
+        Icon: LineChart,
+      },
       {
         label: 'PORTFOLIO REVIEW',
         query: 'Show me my complete portfolio performance with all holdings.',
