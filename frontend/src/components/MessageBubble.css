@@ -247,8 +247,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   min-height: 26px;
   margin-bottom: 8px;
+}
+.chart-mode-toggle {
+  display: inline-flex;
+  border: 1px solid #d4d4d4;
+  flex-shrink: 0;
+}
+.chart-mode-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  padding: 4px 10px;
+  background: #ffffff;
+  color: #666666;
+  border: none;
+  cursor: pointer;
+}
+.chart-mode-btn.active {
+  background: #000000;
+  color: #ffffff;
 }
 .chart-hint {
   font-family: 'JetBrains Mono', monospace;

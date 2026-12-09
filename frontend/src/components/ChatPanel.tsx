@@ -99,7 +99,17 @@ export default function ChatPanel({
             </div>
           </div>
         ) : (
-          messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)
+          messages.map((msg, idx) => (
+            <MessageBubble
+              key={msg.id}
+              message={msg}
+              precedingUserMessage={
+                idx > 0 && messages[idx - 1].role === 'user'
+                  ? messages[idx - 1].content
+                  : undefined
+              }
+            />
+          ))
         )}
       </div>
 
