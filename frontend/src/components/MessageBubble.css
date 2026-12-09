@@ -63,6 +63,10 @@
   margin-top: 12px;
   width: fit-content;
 }
+.message-content.has-multi-chart {
+  width: 100%;
+  max-width: 96%;
+}
 .user-content {
   background: #ffffff;
   border: 1px solid #000000;
@@ -234,20 +238,60 @@
   margin: 0;
   font-style: italic;
 }
+.charts-section {
+  width: 100%;
+  margin-top: 20px;
+}
+.charts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+.charts-toolbar-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #555555;
+}
+.charts-grid {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+.charts-grid.single {
+  grid-template-columns: 1fr;
+}
+.charts-grid.multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 960px) {
+  .charts-grid.multi {
+    grid-template-columns: 1fr;
+  }
+}
 .chart-container {
   width: 100%;
-  margin-top: 24px;
+  box-sizing: border-box;
+  margin-top: 0;
   padding: 14px 16px 8px;
   border: 1px solid #e5e5e5;
   background: #ffffff;
   border-radius: 12px;
   user-select: none;
+  min-width: 0;
+}
+.chart-container.compact {
+  padding: 12px 12px 6px;
 }
 .chart-status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-height: 26px;
   margin-bottom: 8px;
 }
@@ -274,26 +318,35 @@
 .chart-hint {
   font-family: 'JetBrains Mono', monospace;
   font-size: 9px;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.2px;
   color: #888888;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .chart-selected-pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 4px 10px;
   background: #000000;
   color: #ffffff;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 10.5px;
+  min-width: 0;
+  max-width: 100%;
 }
 .chart-selected-label {
   font-weight: 700;
   letter-spacing: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .chart-selected-val {
   color: #93c5fd;
   font-weight: 600;
+  white-space: nowrap;
 }
 .chart-clear-btn {
   background: transparent;
@@ -304,6 +357,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .chart-clear-btn:hover {
   border-color: #ffffff;
@@ -311,6 +365,9 @@
 .chart-plot {
   width: 100%;
   height: 260px;
+}
+.chart-plot.compact {
+  height: 245px;
 }
 .chart-container svg,
 .chart-container text {
