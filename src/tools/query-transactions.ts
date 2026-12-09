@@ -52,6 +52,7 @@ All monetary values are rounded to 2 decimal places.`,
     }),
 
     outputSchema: z.object({
+      currency: z.string().describe('Currency code for the dataset, e.g. "INR" (display INR values with ₹).'),
       spend: z.number().describe('Sum of positive (outflow) amounts only.'),
       net_spend: z
         .number()
@@ -63,6 +64,8 @@ All monetary values are rounded to 2 decimal places.`,
         .array(
           z.object({
             group: z.string(),
+            month: z.string().optional(),
+            category: z.string().optional(),
             spend: z.number(),
             net_spend: z.number(),
             count: z.number(),
@@ -145,6 +148,7 @@ All monetary values are rounded to 2 decimal places.`,
 
       const aggQuery = `
         SELECT
+          COALESCE(MAX(currency), 'INR') AS currency,
           COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS spend,
           COALESCE(SUM(amount), 0) AS net_spend,
           COUNT(*) AS count,
@@ -161,23 +165,25 @@ All monetary values are rounded to 2 decimal places.`,
         | undefined;
 
       if (groupBy && groupBy !== 'none') {
-        if (groupBy === 'month_category') {
+        if (groupBy === 'month_category' || groupBy === 'source_file_category') {
+          const dimExpr =
+            groupBy === 'month_category' ? `TO_CHAR(date, 'YYYY-MM')` : `source_file`;
           const groupQuery = `
             SELECT
-              TO_CHAR(date, 'YYYY-MM') AS month_grp,
+              ${dimExpr} AS primary_grp,
               category AS cat_grp,
               COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS spend,
               COALESCE(SUM(amount), 0) AS net_spend,
               COUNT(*) AS count
             FROM transactions
             ${whereClause}
-            GROUP BY month_grp, cat_grp
-            ORDER BY month_grp ASC, spend DESC
+            GROUP BY primary_grp, cat_grp
+            ORDER BY primary_grp ASC, spend DESC
             LIMIT 250
           `;
           const groupRes = await pool.query(groupQuery, params);
           grouped_breakdown = groupRes.rows.map((r: any) => ({
-            group: `${r.month_grp} | ${r.cat_grp}`,
+            group: `${r.primary_grp} | ${r.cat_grp}`,
             spend: parseFloat(parseFloat(r.spend).toFixed(2)),
             net_spend: parseFloat(parseFloat(r.net_spend).toFixed(2)),
             count: parseInt(r.count, 10),
@@ -188,8 +194,11 @@ All monetary values are rounded to 2 decimal places.`,
               ? 'category'
               : groupBy === 'month'
                 ? `TO_CHAR(date, 'YYYY-MM')`
-                : 'clean_merchant';
-          const orderExpr = groupBy === 'month' ? 'grp ASC' : 'spend DESC';
+                : groupBy === 'source_file'
+                  ? 'source_file'
+                  : 'clean_merchant';
+          const orderExpr =
+            groupBy === 'month' || groupBy === 'source_file' ? 'grp ASC' : 'spend DESC';
 
           const groupQuery = `
             SELECT
@@ -215,14 +224,14 @@ All monetary values are rounded to 2 decimal places.`,
 
       let recurring_charges:
         | {
-            merchant: string;
-            category: string;
-            occurrences: number;
-            months_active: number;
-            avg_amount: number;
-            total_spend: number;
-            last_date: string;
-          }[]
+          merchant: string;
+          category: string;
+          occurrences: number;
+          months_active: number;
+          avg_amount: number;
+          total_spend: number;
+          last_date: string;
+        }[]
         | undefined;
 
       if (String(detectRecurring).toLowerCase() === 'true') {
@@ -268,19 +277,14 @@ All monetary values are rounded to 2 decimal places.`,
         }));
       }
 
-      const isAggregateMode =
-        (groupBy && groupBy !== 'none') || String(detectRecurring).toLowerCase() === 'true';
-
-      const listResult = isAggregateMode
-        ? { rows: [] }
-        : await pool.query(
-            `SELECT id, date, merchant, category, amount, currency, memo
-             FROM transactions
-             ${whereClause}
-             ORDER BY date DESC
-             LIMIT 50`,
-            params,
-          );
+      const listQuery = `
+        SELECT id, date, merchant, category, amount, currency, memo
+        FROM transactions
+        ${whereClause}
+        ORDER BY date DESC
+        LIMIT 50
+      `;
+      const listResult = await pool.query(listQuery, params);
       const totalCount = parseInt(agg.count, 10);
 
       let diagnostic_note: string | undefined;
@@ -315,15 +319,15 @@ All monetary values are rounded to 2 decimal places.`,
         if (requestedTerm) {
           const anyDateCheck = category
             ? await pool.query(
-                `SELECT COUNT(*) AS cnt FROM transactions
+              `SELECT COUNT(*) AS cnt FROM transactions
                  WHERE dataset_id = $1 AND (LOWER(category) = LOWER($2) OR LOWER(merchant) LIKE $3 OR LOWER(memo) LIKE $3)`,
-                [datasetId, category, `%${category.toLowerCase()}%`],
-              )
+              [datasetId, category, `%${category.toLowerCase()}%`],
+            )
             : await pool.query(
-                `SELECT COUNT(*) AS cnt FROM transactions
+              `SELECT COUNT(*) AS cnt FROM transactions
                  WHERE dataset_id = $1 AND (clean_merchant LIKE $2 OR LOWER(merchant) LIKE $2)`,
-                [datasetId, `%${cleanMerchant(merchant)}%`],
-              );
+              [datasetId, `%${cleanMerchant(merchant)}%`],
+            );
 
           const existsElsewhere = parseInt(anyDateCheck.rows[0]?.cnt || '0', 10) > 0;
           if (existsElsewhere && (startDate || endDate)) {
@@ -345,6 +349,7 @@ All monetary values are rounded to 2 decimal places.`,
       }
 
       return {
+        currency: String(agg.currency || 'INR'),
         spend: parseFloat(parseFloat(agg.spend).toFixed(2)),
         net_spend: parseFloat(parseFloat(agg.net_spend).toFixed(2)),
         count: totalCount,

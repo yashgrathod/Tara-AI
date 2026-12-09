@@ -36,6 +36,7 @@ export async function ensureSchema(client?: PoolClient): Promise<void> {
     CREATE TABLE IF NOT EXISTS datasets (
       id VARCHAR PRIMARY KEY,
       source_name VARCHAR NOT NULL DEFAULT 'demo',
+      source_files TEXT[],
       source_columns TEXT[],
       transaction_count INTEGER NOT NULL DEFAULT 0,
       holding_count INTEGER NOT NULL DEFAULT 0,
@@ -54,6 +55,7 @@ export async function ensureSchema(client?: PoolClient): Promise<void> {
       amount DECIMAL(12, 2) NOT NULL,
       currency VARCHAR(3) NOT NULL DEFAULT 'INR',
       memo TEXT,
+      source_file VARCHAR NOT NULL DEFAULT 'primary',
       PRIMARY KEY (dataset_id, id)
     );
 
@@ -80,10 +82,12 @@ export async function ensureSchema(client?: PoolClient): Promise<void> {
     );
   `);
 
-  // Idempotent migration if an older schema existed without dataset_id or source_columns
+  // Idempotent migration if an older schema existed without dataset_id, source_columns, or source_file
   await runner.query(`
+    ALTER TABLE datasets ADD COLUMN IF NOT EXISTS source_files TEXT[];
     ALTER TABLE datasets ADD COLUMN IF NOT EXISTS source_columns TEXT[];
     ALTER TABLE transactions ADD COLUMN IF NOT EXISTS dataset_id VARCHAR NOT NULL DEFAULT 'demo';
+    ALTER TABLE transactions ADD COLUMN IF NOT EXISTS source_file VARCHAR NOT NULL DEFAULT 'primary';
     ALTER TABLE holdings ADD COLUMN IF NOT EXISTS dataset_id VARCHAR NOT NULL DEFAULT 'demo';
   `);
 

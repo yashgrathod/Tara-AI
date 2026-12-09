@@ -3,6 +3,7 @@ export interface HealthResponse {
   database: 'connected' | 'disconnected';
   dataset_id?: string;
   source_name?: string;
+  source_files?: string[];
   is_custom?: boolean;
   date_range?: {
     min: string | null;
@@ -56,6 +57,7 @@ export interface NormalizedTransaction {
   amount: number;
   currency: string;
   memo: string | null;
+  source_file?: string;
 }
 
 export interface NormalizedHolding {
@@ -65,18 +67,29 @@ export interface NormalizedHolding {
   purchase_nav: number;
 }
 
-export interface ParsedUploadPreview {
-  source_name: string;
-  source_columns?: string[];
+export interface ParsedSummary {
+  total_spend: number;
+  net_spend: number;
+  date_range: { min: string | null; max: string | null };
+  categories: Record<string, number>;
+}
+
+export interface ParsedFileOverview {
+  name: string;
   format: 'spreadsheet' | 'unstructured';
   transaction_count: number;
   holding_count: number;
-  summary: {
-    total_spend: number;
-    net_spend: number;
-    date_range: { min: string | null; max: string | null };
-    categories: Record<string, number>;
-  };
+  summary: ParsedSummary;
+}
+
+export interface ParsedUploadPreview {
+  source_name: string;
+  source_columns?: string[];
+  format: 'spreadsheet' | 'unstructured' | 'mixed';
+  transaction_count: number;
+  holding_count: number;
+  summary: ParsedSummary;
+  files?: ParsedFileOverview[];
   preview_rows: NormalizedTransaction[];
   transactions: NormalizedTransaction[];
   holdings: NormalizedHolding[];

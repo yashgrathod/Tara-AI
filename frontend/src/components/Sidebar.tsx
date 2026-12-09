@@ -134,7 +134,7 @@ export default function Sidebar({
             ? `Compare my top expense categories from ${mShort} to ${cShort} ${selectedYear}`
             : 'What are my top 5 expense categories?';
 
-    return [
+    const basePrompts = [
       { label: 'RENT ANALYSIS', query: rentQuery, Icon: Home },
       { label: 'MERCHANT SPEND', query: merchantQuery, Icon: CreditCard },
       { label: 'PERIOD / M-O-M', query: compareQuery, Icon: ArrowLeftRight },
@@ -146,7 +146,19 @@ export default function Sidebar({
         Icon: TrendingUp,
       },
     ];
-  }, [timelineMode, selectedYear, selectedMonthIdx, compareMonthIdx]);
+
+    if (health?.source_files && health.source_files.length >= 2) {
+      return [
+        {
+          label: 'COMPARE FILES',
+          query: `Compare spending and category breakdown between ${health.source_files[0]} and ${health.source_files[1]}`,
+          Icon: ArrowLeftRight,
+        },
+        ...basePrompts,
+      ];
+    }
+    return basePrompts;
+  }, [timelineMode, selectedYear, selectedMonthIdx, compareMonthIdx, health?.source_files]);
 
   return (
     <aside className="sidebar" id="sidebar-panel">

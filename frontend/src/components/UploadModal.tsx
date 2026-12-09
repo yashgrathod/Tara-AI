@@ -12,13 +12,15 @@ interface UploadModalProps {
 
 type InputTab = 'file' | 'text';
 
+const MAX_FILES = 2;
+
 export default function UploadModal({
   isOpen,
   onClose,
   onDatasetConfirmed,
 }: UploadModalProps) {
   const [tab, setTab] = useState<InputTab>('file');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [rawText, setRawText] = useState('');
   const [sourceLabel, setSourceLabel] = useState('pasted_transactions.txt');
   const [isDragging, setIsDragging] = useState(false);
@@ -31,7 +33,7 @@ export default function UploadModal({
   if (!isOpen) return null;
 
   const resetModalState = () => {
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setRawText('');
     setPreview(null);
     setError(null);
@@ -44,20 +46,41 @@ export default function UploadModal({
     onClose();
   };
 
+  const appendFiles = (incoming: FileList | null) => {
+    if (!incoming || incoming.length === 0) return;
+    const list = Array.from(incoming);
+    setSelectedFiles((prev) => {
+      const merged = [...prev];
+      for (const file of list) {
+        if (merged.length >= MAX_FILES) break;
+        const exists = merged.some(
+          (f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified,
+        );
+        if (!exists) merged.push(file);
+      }
+      return merged.slice(0, MAX_FILES);
+    });
+    if (list.length + selectedFiles.length > MAX_FILES) {
+      setError(`Maximum ${MAX_FILES} files allowed for comparison.`);
+    } else {
+      setError(null);
+    }
+  };
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setSelectedFile(file);
-    setError(null);
+    appendFiles(e.target.files);
+    e.target.value = '';
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0] || null;
-    if (file) {
-      setSelectedFile(file);
-      setError(null);
-    }
+    appendFiles(e.dataTransfer.files);
+  };
+
+  const removeFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, idx) => idx !== index));
+    setError(null);
   };
 
   const handleAnalyze = async () => {
@@ -66,11 +89,13 @@ export default function UploadModal({
     try {
       let res: Response;
       if (tab === 'file') {
-        if (!selectedFile) {
-          throw new Error('Select an Excel (.xlsx/.xls), CSV, PDF, or text file first.');
+        if (selectedFiles.length === 0) {
+          throw new Error('Select 1 or 2 Excel (.xlsx/.xls), CSV, PDF, or text files first.');
         }
         const formData = new FormData();
-        formData.append('file', selectedFile);
+        for (const file of selectedFiles) {
+          formData.append('files', file);
+        }
         res = await fetch(apiUrl('/upload/preview'), {
           method: 'POST',
           headers: buildApiHeaders(),
@@ -112,6 +137,7 @@ export default function UploadModal({
         headers: buildApiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           source_name: preview.source_name,
+          source_files: preview.files?.map((f) => f.name) || [preview.source_name],
           source_columns: preview.source_columns || [],
           transactions: preview.transactions,
           holdings: preview.holdings,
@@ -135,12 +161,14 @@ export default function UploadModal({
     }
   };
 
+  const hasMultiFiles = Boolean(preview?.files && preview.files.length > 1);
+
   return (
     <div className="upload-modal-backdrop" onClick={handleClose}>
       <div className="upload-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <header className="upload-modal-header">
           <div>
-            <p className="upload-modal-eyebrow">ISOLATED SESSION DATA</p>
+            <p className="upload-modal-eyebrow">ISOLATED SESSION DATA · UP TO 2 FILES</p>
             <h2 className="upload-modal-title">
               {preview ? 'PREVIEW & CONFIRM DATASET' : 'IMPORT FINANCIAL DATA'}
             </h2>
@@ -160,7 +188,7 @@ export default function UploadModal({
                   setError(null);
                 }}
               >
-                <Upload size={13} /> EXCEL / CSV / PDF / TXT
+                <Upload size={13} /> EXCEL / CSV / PDF / TXT (MAX 2)
               </button>
               <button
                 className={`upload-tab ${tab === 'text' ? 'active' : ''}`}
@@ -174,33 +202,62 @@ export default function UploadModal({
             </div>
 
             {tab === 'file' ? (
-              <div
-                className={`upload-dropzone ${isDragging ? 'dragging' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv,.pdf,.txt,.md,.log"
-                  onChange={handleFileChange}
-                  hidden
-                />
-                <Upload size={24} strokeWidth={1.5} />
-                <p className="dropzone-primary">
-                  {selectedFile ? selectedFile.name : 'DROP FILE OR CLICK TO BROWSE'}
-                </p>
-                <p className="dropzone-secondary">
-                  {selectedFile
-                    ? `${(selectedFile.size / 1024).toFixed(1)} KB — ready to parse`
-                    : 'Supports .xlsx, .xls, .csv (deterministic) and .pdf, .txt (AI-extracted)'}
-                </p>
-              </div>
+              <>
+                <div
+                  className={`upload-dropzone ${isDragging ? 'dragging' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept=".xlsx,.xls,.csv,.pdf,.txt,.md,.log"
+                    onChange={handleFileChange}
+                    hidden
+                  />
+                  <Upload size={24} strokeWidth={1.5} />
+                  <p className="dropzone-primary">
+                    {selectedFiles.length === 0
+                      ? 'DROP 1 OR 2 FILES OR CLICK TO BROWSE'
+                      : selectedFiles.length === 1
+                        ? 'ADD A 2ND FILE TO COMPARE (OPTIONAL)'
+                        : '2 FILES SELECTED FOR COMPARISON'}
+                  </p>
+                  <p className="dropzone-secondary">
+                    Supports .xlsx, .xls, .csv, .pdf, and .txt — upload two files together to compare spending
+                  </p>
+                </div>
+
+                {selectedFiles.length > 0 && (
+                  <div className="selected-files-list">
+                    {selectedFiles.map((file, idx) => (
+                      <div key={`${file.name}-${idx}`} className="selected-file-row">
+                        <div className="selected-file-meta">
+                          <span className="file-slot-tag">FILE {idx + 1}</span>
+                          <span className="selected-file-name">{file.name}</span>
+                          <span className="selected-file-size">
+                            {(file.size / 1024).toFixed(1)} KB
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="selected-file-remove"
+                          onClick={() => removeFile(idx)}
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : (
               <div className="upload-text-pane">
                 <label className="upload-field-label">
@@ -233,7 +290,7 @@ export default function UploadModal({
                 CANCEL
               </button>
               <button className="upload-btn-primary" onClick={handleAnalyze} disabled={isParsing}>
-                {isParsing ? 'PARSING...' : (<>ANALYZE & PREVIEW <ArrowRight size={12} /></>)}
+                {isParsing ? 'ANALYZING & EXTRACTING...' : (<>ANALYZE & PREVIEW <ArrowRight size={12} /></>)}
               </button>
             </div>
           </div>
@@ -242,7 +299,9 @@ export default function UploadModal({
             <div className="preview-metrics">
               <div className="preview-metric">
                 <span className="metric-key">SOURCE</span>
-                <span className="metric-val">{preview.source_name}</span>
+                <span className="metric-val" title={preview.source_name}>
+                  {preview.source_name}
+                </span>
               </div>
               <div className="preview-metric">
                 <span className="metric-key">ROWS</span>
@@ -257,6 +316,26 @@ export default function UploadModal({
                 <span className="metric-val">{preview.summary.net_spend.toLocaleString()}</span>
               </div>
             </div>
+
+            {hasMultiFiles && preview.files && (
+              <div className="file-comparison-grid">
+                {preview.files.map((f, idx) => (
+                  <div key={`${f.name}-${idx}`} className="file-compare-card">
+                    <div className="file-compare-head">
+                      <span className="file-slot-tag">FILE {idx + 1}</span>
+                      <span className="file-compare-name" title={f.name}>
+                        {f.name}
+                      </span>
+                    </div>
+                    <div className="file-compare-stats">
+                      <span>{f.transaction_count} rows</span>
+                      <span>Gross: {f.summary.total_spend.toLocaleString()}</span>
+                      <span>Net: {f.summary.net_spend.toLocaleString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {preview.warnings.length > 0 && (
               <div className="upload-warning-box">
@@ -278,6 +357,7 @@ export default function UploadModal({
               <table className="preview-table">
                 <thead>
                   <tr>
+                    {hasMultiFiles && <th>FILE</th>}
                     <th>DATE</th>
                     <th>MERCHANT</th>
                     <th>CATEGORY</th>
@@ -287,6 +367,11 @@ export default function UploadModal({
                 <tbody>
                   {preview.preview_rows.map((row) => (
                     <tr key={row.id}>
+                      {hasMultiFiles && (
+                        <td className="file-col" title={row.source_file}>
+                          {row.source_file || preview.source_name}
+                        </td>
+                      )}
                       <td>{row.date}</td>
                       <td>{row.merchant}</td>
                       <td>{row.category}</td>

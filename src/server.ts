@@ -18,11 +18,14 @@ import { getFallbackModel, getPrimaryModel } from './mastra/model.js';
 import { logRequest, type RequestLog } from './logger.js';
 import {
   extractTextFromUnstructuredFile,
+  MAX_UPLOAD_FILES,
   MAX_UPLOAD_ROWS,
+  mergeParsedUploads,
   NormalizedHoldingSchema,
   NormalizedTransactionSchema,
   parseSpreadsheetBuffer,
   parseUnstructuredText,
+  type ParsedUploadResult,
 } from './upload/parser.js';
 
 const app = express();
@@ -118,8 +121,9 @@ function classifyLlmError(err: any): { status: number; message: string } {
 }
 
 const ConfirmUploadBodySchema = z.object({
-  source_name: z.string().min(1).max(120),
-  source_columns: z.array(z.string()).max(100).optional().default([]),
+  source_name: z.string().min(1).max(200),
+  source_files: z.array(z.string()).max(10).optional().default([]),
+  source_columns: z.array(z.string()).max(200).optional().default([]),
   transactions: z.array(NormalizedTransactionSchema).min(1).max(MAX_UPLOAD_ROWS),
   holdings: z.array(NormalizedHoldingSchema).max(500).optional().default([]),
 });
@@ -268,30 +272,45 @@ app.post('/ask', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/upload/preview', upload.single('file'), async (req: Request, res: Response) => {
+const uploadPreviewFields = upload.fields([
+  { name: 'file', maxCount: MAX_UPLOAD_FILES },
+  { name: 'files', maxCount: MAX_UPLOAD_FILES },
+]);
+
+async function parseSingleUploadedFile(file: Express.Multer.File): Promise<ParsedUploadResult> {
+  const filename = file.originalname || 'uploaded_file';
+  const ext = path.extname(filename).toLowerCase();
+
+  if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
+    return parseSpreadsheetBuffer(file.buffer, filename);
+  }
+  if (ext === '.pdf' || ext === '.txt' || ext === '.md' || ext === '.log') {
+    const text = await extractTextFromUnstructuredFile(file.buffer, filename);
+    return parseUnstructuredText(text, filename);
+  }
+  throw new Error(
+    `Unsupported file type "${ext || 'unknown'}" for ${filename}. Upload .xlsx, .xls, .csv, .pdf, or .txt.`,
+  );
+}
+
+app.post('/upload/preview', uploadPreviewFields, async (req: Request, res: Response) => {
   try {
     await initSchemaOnce();
 
-    if (req.file) {
-      const filename = req.file.originalname || 'uploaded_file';
-      const ext = path.extname(filename).toLowerCase();
+    const filesMap = (req.files || {}) as Record<string, Express.Multer.File[]>;
+    const uploadedFiles = [...(filesMap.files || []), ...(filesMap.file || [])];
 
-      if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
-        const parsed = await parseSpreadsheetBuffer(req.file.buffer, filename);
-        res.json(parsed);
-        return;
+    if (uploadedFiles.length > MAX_UPLOAD_FILES) {
+      res.status(400).json({ error: `You can upload at most ${MAX_UPLOAD_FILES} files at once.` });
+      return;
+    }
+
+    if (uploadedFiles.length > 0) {
+      const parsedList: ParsedUploadResult[] = [];
+      for (const file of uploadedFiles) {
+        parsedList.push(await parseSingleUploadedFile(file));
       }
-
-      if (ext === '.pdf' || ext === '.txt' || ext === '.md' || ext === '.log') {
-        const text = await extractTextFromUnstructuredFile(req.file.buffer, filename);
-        const parsed = await parseUnstructuredText(text, filename);
-        res.json(parsed);
-        return;
-      }
-
-      res.status(400).json({
-        error: `Unsupported file type "${ext || 'unknown'}". Upload .xlsx, .xls, .csv, .pdf, or .txt.`,
-      });
+      res.json(mergeParsedUploads(parsedList));
       return;
     }
 
@@ -302,7 +321,7 @@ app.post('/upload/preview', upload.single('file'), async (req: Request, res: Res
         : 'pasted_notes.txt';
 
     if (!rawText.trim()) {
-      res.status(400).json({ error: 'Provide a file upload or non-empty "text" field to parse.' });
+      res.status(400).json({ error: 'Provide up to 2 files or a non-empty "text" field to parse.' });
       return;
     }
 
@@ -310,7 +329,8 @@ app.post('/upload/preview', upload.single('file'), async (req: Request, res: Res
     res.json(parsed);
   } catch (error: any) {
     console.error('UPLOAD PREVIEW ERROR:', error);
-    res.status(400).json({
+    const status = error?.statusCode === 503 ? 503 : 400;
+    res.status(status).json({
       error: error?.message || 'Failed to parse uploaded file.',
     });
   }
@@ -337,7 +357,13 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
         ? `sess_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
         : requestedSession;
 
-    const { source_name, source_columns, transactions, holdings } = parsedBody.data;
+    const { source_name, source_files, source_columns, transactions, holdings } = parsedBody.data;
+    const normalizedSourceFiles =
+      source_files.length > 0
+        ? source_files
+        : Array.from(
+            new Set(transactions.map((t) => t.source_file || source_name).filter(Boolean)),
+          );
 
     await client.query('BEGIN');
 
@@ -348,10 +374,10 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
     for (let i = 0; i < transactions.length; i += CHUNK_SIZE) {
       const chunk = transactions.slice(i, i + CHUNK_SIZE);
       await client.query(
-        `INSERT INTO transactions (dataset_id, id, date, merchant, clean_merchant, category, amount, currency, memo)
+        `INSERT INTO transactions (dataset_id, id, date, merchant, clean_merchant, category, amount, currency, memo, source_file)
          SELECT * FROM UNNEST(
            $1::varchar[], $2::varchar[], $3::date[], $4::varchar[],
-           $5::varchar[], $6::varchar[], $7::numeric[], $8::varchar[], $9::text[]
+           $5::varchar[], $6::varchar[], $7::numeric[], $8::varchar[], $9::text[], $10::varchar[]
          )
          ON CONFLICT (dataset_id, id) DO UPDATE SET
            date = EXCLUDED.date,
@@ -360,7 +386,8 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
            category = EXCLUDED.category,
            amount = EXCLUDED.amount,
            currency = EXCLUDED.currency,
-           memo = EXCLUDED.memo`,
+           memo = EXCLUDED.memo,
+           source_file = EXCLUDED.source_file`,
         [
           chunk.map(() => datasetId),
           chunk.map((t) => t.id),
@@ -371,6 +398,7 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
           chunk.map((t) => t.amount),
           chunk.map((t) => t.currency.toUpperCase().slice(0, 3)),
           chunk.map((t) => t.memo ?? null),
+          chunk.map((t) => t.source_file || source_name),
         ],
       );
     }
@@ -394,17 +422,25 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
     }
 
     const dsRes = await client.query(
-      `INSERT INTO datasets (id, source_name, source_columns, transaction_count, holding_count, created_at, last_accessed_at, expires_at)
-       VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), NOW() + INTERVAL '24 hours')
+      `INSERT INTO datasets (id, source_name, source_files, source_columns, transaction_count, holding_count, created_at, last_accessed_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), NOW() + INTERVAL '24 hours')
        ON CONFLICT (id) DO UPDATE SET
          source_name = EXCLUDED.source_name,
+         source_files = EXCLUDED.source_files,
          source_columns = EXCLUDED.source_columns,
          transaction_count = EXCLUDED.transaction_count,
          holding_count = EXCLUDED.holding_count,
          last_accessed_at = NOW(),
          expires_at = NOW() + INTERVAL '24 hours'
        RETURNING expires_at`,
-      [datasetId, source_name, source_columns.length ? source_columns : null, transactions.length, holdings.length],
+      [
+        datasetId,
+        source_name,
+        normalizedSourceFiles.length ? normalizedSourceFiles : null,
+        source_columns.length ? source_columns : null,
+        transactions.length,
+        holdings.length,
+      ],
     );
 
     await client.query('COMMIT');
@@ -448,10 +484,10 @@ app.get('/health', async (req: Request, res: Response) => {
     await initSchemaOnce();
     let datasetId = resolveSessionDatasetId(req);
 
-    let datasetMeta: { source_name: string } | undefined;
+    let datasetMeta: { source_name: string; source_files?: string[] | null } | undefined;
     if (datasetId !== DEMO_DATASET_ID) {
       const dsCheck = await pool.query(
-        `SELECT source_name FROM datasets
+        `SELECT source_name, source_files FROM datasets
          WHERE id = $1 AND (expires_at IS NULL OR expires_at > NOW())`,
         [datasetId],
       );
@@ -461,7 +497,10 @@ app.get('/health', async (req: Request, res: Response) => {
         datasetMeta = dsCheck.rows[0];
       }
     } else {
-      const demoCheck = await pool.query(`SELECT source_name FROM datasets WHERE id = $1`, [DEMO_DATASET_ID]);
+      const demoCheck = await pool.query(
+        `SELECT source_name, source_files FROM datasets WHERE id = $1`,
+        [DEMO_DATASET_ID],
+      );
       datasetMeta = demoCheck.rows[0];
     }
 
@@ -500,6 +539,7 @@ app.get('/health', async (req: Request, res: Response) => {
       database: 'connected',
       dataset_id: datasetId,
       source_name: datasetMeta?.source_name || 'sample_a',
+      source_files: Array.isArray(datasetMeta?.source_files) ? datasetMeta.source_files : [],
       is_custom: datasetId !== DEMO_DATASET_ID,
       date_range: {
         min: fmtDate(metaRes.rows[0]?.min_date),
