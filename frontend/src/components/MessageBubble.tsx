@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Star } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -25,6 +27,10 @@ function cleanLabel(raw: string): string {
   return raw.replace(/[*_`]/g, '').trim();
 }
 
+function isSummaryLabel(label: string): boolean {
+  return /^(grand\s+)?total(\s+spend)?$/i.test(label.trim());
+}
+
 function extractChartData(text: string) {
   const data: { name: string; value: number }[] = [];
   const lines = text.split('\n');
@@ -34,7 +40,7 @@ function extractChartData(text: string) {
       const name = cleanLabel(listMatch[1]);
       const valStr = listMatch[2].replace(/[,$₹€£\s]/g, '');
       const val = parseFloat(valStr);
-      if (!isNaN(val) && name) {
+      if (!isNaN(val) && name && !isSummaryLabel(name)) {
         data.push({ name, value: val });
       }
       continue;
@@ -47,7 +53,12 @@ function extractChartData(text: string) {
         if (/^[-:\s]+$/.test(col1) || /^[-:\s]+$/.test(col2)) continue;
         const valStr = col2.replace(/[,$₹€£\s]/g, '');
         const val = parseFloat(valStr);
-        if (!isNaN(val) && isNaN(parseFloat(col1.replace(/[,$₹€£\s]/g, ''))) && col1) {
+        if (
+          !isNaN(val) &&
+          isNaN(parseFloat(col1.replace(/[,$₹€£\s]/g, ''))) &&
+          col1 &&
+          !isSummaryLabel(col1)
+        ) {
           data.push({ name: col1, value: val });
         }
       }
@@ -57,6 +68,7 @@ function extractChartData(text: string) {
 }
 
 export default function MessageBubble({ message }: MessageBubbleProps) {
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
   const isFailed = isSystem && message.content.startsWith('**Error:**');
@@ -66,6 +78,9 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
   if (!isUser && !isSystem && displayContent) {
     chartData = extractChartData(displayContent);
   }
+
+  const selectedPoint =
+    selectedIdx !== null && chartData[selectedIdx] ? chartData[selectedIdx] : null;
 
   return (
     <div
@@ -106,36 +121,84 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
             </ReactMarkdown>
             {chartData.length > 0 && (
               <div className="chart-container">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 25 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e5e5" />
-                    <XAxis
-                      dataKey="name"
-                      axisLine={{ stroke: '#000000' }}
-                      tickLine={{ stroke: '#000000' }}
-                      tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                      angle={-15}
-                      textAnchor="end"
-                    />
-                    <YAxis
-                      axisLine={{ stroke: '#000000' }}
-                      tickLine={{ stroke: '#000000' }}
-                      tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: '#f5f5f5' }}
-                      contentStyle={{
-                        background: '#ffffff',
-                        border: '1px solid #000000',
-                        borderRadius: 0,
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: 11,
-                        boxShadow: 'none',
-                      }}
-                    />
-                    <Bar dataKey="value" fill="#000000" radius={[2, 2, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <div className="chart-status-bar">
+                  {selectedPoint ? (
+                    <div className="chart-selected-pill">
+                      <span className="chart-selected-label">{selectedPoint.name.toUpperCase()}</span>
+                      <span className="chart-selected-val">
+                        {selectedPoint.value.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        className="chart-clear-btn"
+                        onClick={() => setSelectedIdx(null)}
+                        aria-label="Clear selected bar"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="chart-hint">CLICK ANY BAR TO INSPECT VALUE</span>
+                  )}
+                </div>
+                <div className="chart-plot">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 25 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e5e5" />
+                      <XAxis
+                        dataKey="name"
+                        axisLine={{ stroke: '#000000' }}
+                        tickLine={{ stroke: '#000000' }}
+                        tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                        angle={-15}
+                        textAnchor="end"
+                      />
+                      <YAxis
+                        axisLine={{ stroke: '#000000' }}
+                        tickLine={{ stroke: '#000000' }}
+                        tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                      />
+                      <Tooltip
+                        cursor={false}
+                        formatter={(val) => [
+                          Number(val).toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          }),
+                          'Value',
+                        ]}
+                        contentStyle={{
+                          background: '#ffffff',
+                          border: '1px solid #000000',
+                          borderRadius: 0,
+                          fontFamily: 'JetBrains Mono',
+                          fontSize: 11,
+                          boxShadow: 'none',
+                        }}
+                      />
+                      <Bar
+                        dataKey="value"
+                        radius={[2, 2, 0, 0]}
+                        cursor="pointer"
+                        onClick={(_barData, index) => {
+                          if (typeof index === 'number') {
+                            setSelectedIdx((prev) => (prev === index ? null : index));
+                          }
+                        }}
+                      >
+                        {chartData.map((entry, idx) => (
+                          <Cell
+                            key={`${entry.name}-${idx}`}
+                            fill={selectedIdx === idx ? '#2563eb' : '#000000'}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             )}
           </div>
