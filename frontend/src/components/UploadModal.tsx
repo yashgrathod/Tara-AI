@@ -93,8 +93,12 @@ export default function UploadModal({
           throw new Error('Select 1 or 2 Excel (.xlsx/.xls), CSV, PDF, or text files first.');
         }
         const formData = new FormData();
-        for (const file of selectedFiles) {
-          formData.append('files', file);
+        if (selectedFiles.length === 1) {
+          formData.append('file', selectedFiles[0]);
+        } else {
+          for (const file of selectedFiles) {
+            formData.append('files', file);
+          }
         }
         res = await fetch(apiUrl('/upload/preview'), {
           method: 'POST',
@@ -115,8 +119,19 @@ export default function UploadModal({
         });
       }
 
-      const data = await res.json().catch(() => null);
+      const rawTextBody = await res.text().catch(() => '');
+      let data: (ParsedUploadPreview & { error?: string }) | null = null;
+      try {
+        data = rawTextBody ? JSON.parse(rawTextBody) : null;
+      } catch {
+        data = null;
+      }
       if (!res.ok) {
+        if (res.status === 500 && selectedFiles.length > 1 && !data?.error) {
+          throw new Error(
+            'Upload preview failed (500): Backend may need a redeploy to support 2-file uploads.',
+          );
+        }
         throw new Error(data?.error || `Upload preview failed (${res.status})`);
       }
       setPreview(data as ParsedUploadPreview);

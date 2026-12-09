@@ -12,7 +12,7 @@ function getLocalTodayIso(): string {
 function buildTaraInstructions(): string {
   const todayIso = getLocalTodayIso();
   return `You are Tara, a personal finance assistant.
-Current date: ${todayIso}.
+Current date: ${todayIso}. (If no date is specified by the user, always assume today's date ${todayIso} — never invent 2023 or any past year.)
 **YOU MUST USE TOOLS TO ANSWER ALL QUESTIONS.**
 If the user asks about spending, transactions, subscriptions, categories, or investments, you MUST call the relevant tool first.
 Never answer from memory. If you do not call a tool, you are failing the task.

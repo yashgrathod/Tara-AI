@@ -308,7 +308,14 @@ app.post('/upload/preview', uploadPreviewFields, async (req: Request, res: Respo
     if (uploadedFiles.length > 0) {
       const parsedList: ParsedUploadResult[] = [];
       for (const file of uploadedFiles) {
-        parsedList.push(await parseSingleUploadedFile(file));
+        try {
+          parsedList.push(await parseSingleUploadedFile(file));
+        } catch (fileErr: any) {
+          const prefix = uploadedFiles.length > 1 ? `${file.originalname}: ` : '';
+          const wrapped: any = new Error(`${prefix}${fileErr?.message || 'Failed to parse file.'}`);
+          if (fileErr?.statusCode) wrapped.statusCode = fileErr.statusCode;
+          throw wrapped;
+        }
       }
       res.json(mergeParsedUploads(parsedList));
       return;
@@ -362,8 +369,8 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
       source_files.length > 0
         ? source_files
         : Array.from(
-            new Set(transactions.map((t) => t.source_file || source_name).filter(Boolean)),
-          );
+          new Set(transactions.map((t) => t.source_file || source_name).filter(Boolean)),
+        );
 
     await client.query('BEGIN');
 
@@ -570,6 +577,18 @@ setInterval(() => {
     console.error('[Cleanup] Failed to purge expired datasets:', err?.message || err),
   );
 }, 60 * 60 * 1000);
+
+// Return structured JSON for Multer / middleware errors instead of Express HTML 500 pages
+app.use((err: any, _req: Request, res: Response, _next: express.NextFunction) => {
+  console.error('EXPRESS MIDDLEWARE ERROR:', err);
+  if (err instanceof multer.MulterError) {
+    res.status(400).json({ error: `Upload error: ${err.message}` });
+    return;
+  }
+  res.status(err?.statusCode || 500).json({
+    error: err?.message || 'An unexpected server error occurred.',
+  });
+});
 
 app.listen(PORT, () => {
   console.log(`\n🚀 Tara AI server running on http://localhost:${PORT}`);
