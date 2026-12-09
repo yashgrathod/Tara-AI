@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { BackendConnectionState, HealthResponse } from '../types';
+import { formatDateDMY } from '../utils/format';
 import './Sidebar.css';
 
 type TimelineMode = 'month' | 'year' | 'mom' | 'all';
@@ -243,7 +244,7 @@ export default function Sidebar({
           <p className="section-label">TIMELINE</p>
           {health?.date_range?.min && health?.date_range?.max && (
             <span className="timeline-range-tag">
-              {health.date_range.min.slice(0, 7)} → {health.date_range.max.slice(0, 7)}
+              {formatDateDMY(health.date_range.min)} → {formatDateDMY(health.date_range.max)}
             </span>
           )}
         </div>

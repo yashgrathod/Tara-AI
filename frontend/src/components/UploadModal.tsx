@@ -2,6 +2,7 @@ import { useState, useRef, type DragEvent, type ChangeEvent } from 'react';
 import { Upload, FileText, X, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import type { ParsedUploadPreview } from '../types';
 import { apiUrl, buildApiHeaders, setActiveDatasetId } from '../utils/api';
+import { formatDateDMY } from '../utils/format';
 import './UploadModal.css';
 
 interface UploadModalProps {
@@ -387,7 +388,7 @@ export default function UploadModal({
                           {row.source_file || preview.source_name}
                         </td>
                       )}
-                      <td>{row.date}</td>
+                      <td>{formatDateDMY(row.date)}</td>
                       <td>{row.merchant}</td>
                       <td>{row.category}</td>
                       <td className="num">
