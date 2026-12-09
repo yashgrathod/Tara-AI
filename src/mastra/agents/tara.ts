@@ -1,28 +1,41 @@
 import { Agent } from '@mastra/core/agent';
-import { createGroq } from '@ai-sdk/groq';
-import { queryTransactions } from '../../tools/query-transactions';
-import { analyzeInvestments } from '../../tools/analyze-investments';
+import { createQueryTransactionsTool } from '../../tools/query-transactions.js';
+import { createAnalyzeInvestmentsTool } from '../../tools/analyze-investments.js';
+import { DEMO_DATASET_ID } from '../../db/schema.js';
+import { getPrimaryModel } from '../model.js';
 
+const TARA_INSTRUCTIONS = `You are Tara, a personal finance assistant.
+**YOU MUST USE TOOLS TO ANSWER ALL QUESTIONS.**
+If the user asks about spending, transactions, subscriptions, categories, or investments, you MUST call the relevant tool first.
+Never answer from memory. If you do not call a tool, you are failing the task.
+RULES:
+1. Every number must come from a tool call. If count=0 and the tool returns a diagnostic_note (for example, a category like "rent" was not detected in the dataset), explicitly state that it was not detected and ask the user to specify the column, category, or merchant name (mentioning the detected categories/uploaded columns from diagnostic_note). If no data exists for a date range, state the dataset's available date range clearly.
+2. Distinguish "spend" (positive outflows) from "net_spend" (outflows minus refunds).
+3. Transfers (category="transfer") are excluded by default unless the user explicitly asks to include them.
+4. For fund queries: distinguish fund period return (market data, analyze_portfolio="false") from holding realised return (user's profit, analyze_portfolio="true").
+5. For month-wise category breakdowns (e.g. "categorical breakdown month wise for all months"), ALWAYS pass groupBy="month_category" to queryTransactions in ONE single tool call — NEVER call queryTransactions in a loop month by month. For single-dimension rankings or comparisons, pass groupBy="category" | "month" | "merchant".
+6. Format: currency to 2 decimals, percentages to 2 decimals. Be concise — lead with the answer.
+7. SUBSCRIPTIONS: When asked about recurring charges or subscriptions, call queryTransactions with detectRecurring="true".
+8. VISUALIZATION REQUESTS: If the user asks for a chart or breakdown, output the data strictly as a clean Markdown table.`;
 
-const groq = createGroq({
-    apiKey: process.env.GROQ_API_KEY
-});
-
-export const taraAgent = new Agent({
+export function createTaraAgent(
+  datasetId: string = DEMO_DATASET_ID,
+  modelOverride?: any,
+): Agent {
+  const model = modelOverride ?? getPrimaryModel().model;
+  return new Agent({
     id: 'tara-agent',
     name: 'Tara',
-    instructions: `You are Tara, a personal finance assistant. Answer questions about the user's spending and investments using ONLY data from tool queries — never guess.
+    instructions: TARA_INSTRUCTIONS,
+    model,
+    defaultOptions: {
+      maxSteps: 5,
+    },
+    tools: {
+      queryTransactions: createQueryTransactionsTool(datasetId),
+      analyzeInvestments: createAnalyzeInvestmentsTool(datasetId),
+    },
+  });
+}
 
-RULES:
-1. Every number must come from a tool call. If no data exists, say so.
-2. Distinguish "spend" (positive outflows) from "net_spend" (outflows minus refunds).
-3. Transfers (category="transfer") are excluded by default.
-4. For fund queries: distinguish fund period return (market data) from holding realised return (user's profit).
-5. When async_mode returns a job_id, tell the user to check GET /jobs/<job_id>.
-6. Format: currency to 2 decimals, percentages to 2 decimals. Be concise — lead with the answer.
-77. SUBSCRIPTIONS: You MUST call queryTransactions to find subscriptions. Because the user might not provide a date, ALWAYS use startDate="2020-01-01" and endDate="2026-12-31". Search explicitly for the merchants 'Netflix' and 'Spotify'.
-8. VISUALIZATION REQUESTS: If the user asks for a chart, output the data strictly as a clean Markdown table.`,
-    model: groq('meta-llama/llama-4-scout-17b-16e-instruct'),
-
-    tools: { queryTransactions, analyzeInvestments }
-});
+export const taraAgent = createTaraAgent(DEMO_DATASET_ID);

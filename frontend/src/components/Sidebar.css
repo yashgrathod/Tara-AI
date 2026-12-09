@@ -59,6 +59,10 @@
   border-color: #444444;
   color: #666666;
 }
+.health-pill.waking {
+  border-color: #888888;
+  color: #cccccc;
+}
 .health-dot {
   font-size: 10px;
   line-height: 1;
@@ -67,8 +71,64 @@
   color: #ffffff;
   animation: pulse-dot 2s ease-in-out infinite;
 }
+.health-pill.waking .health-dot {
+  color: #cccccc;
+  animation: pulse-dot 1s ease-in-out infinite;
+}
 .health-pill.offline .health-dot {
   color: #555555;
+}
+.health-error-note {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  line-height: 1.4;
+  color: #888888;
+  margin: 8px 0 4px;
+  word-break: break-word;
+}
+.dataset-controls {
+  padding: 0 24px 12px;
+}
+.dataset-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dataset-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.dataset-btn.primary {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #ffffff;
+}
+.dataset-btn.primary:hover:not(:disabled) {
+  background: #e5e5e5;
+}
+.dataset-btn.secondary {
+  background: transparent;
+  color: #cccccc;
+  border: 1px solid #333333;
+}
+.dataset-btn.secondary:hover:not(:disabled) {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.dataset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -102,7 +162,74 @@
 .sidebar-divider {
   height: 1px;
   background: #1a1a1a;
-  margin: 8px 24px 16px;
+  margin: 8px 24px 14px;
+}
+.timeline-controls {
+  padding: 0 24px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.timeline-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.timeline-header-row .section-label {
+  margin: 0;
+}
+.timeline-range-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: #666666;
+  letter-spacing: 1px;
+}
+.timeline-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.timeline-mode-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 6px 4px;
+  background: transparent;
+  color: #777777;
+  border: 1px solid #262626;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.timeline-mode-btn:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.timeline-mode-btn.active {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+.timeline-selects {
+  display: flex;
+  gap: 6px;
+}
+.timeline-select {
+  flex: 1;
+  min-width: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 6px 8px;
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid #262626;
+  outline: none;
+  cursor: pointer;
+}
+.timeline-select:focus {
+  border-color: #ffffff;
 }
 .quick-actions {
   flex: 1;

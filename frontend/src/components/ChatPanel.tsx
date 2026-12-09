@@ -1,26 +1,35 @@
 import { useEffect, useRef } from 'react';
-import { Star } from 'lucide-react';
+import { Star, History, Plus } from 'lucide-react';
 import type { ChatMessage } from '../types';
 import MessageBubble from './MessageBubble';
 import ChatInput from './ChatInput';
 import './ChatPanel.css';
+
 interface ChatPanelProps {
   messages: ChatMessage[];
   isLoading: boolean;
   error: string | null;
+  historyCount: number;
   onSend: (message: string) => void;
   onRetry: () => void;
   onClearError: () => void;
+  onOpenHistory: () => void;
+  onNewChat: () => void;
 }
+
 export default function ChatPanel({
   messages,
   isLoading,
   error,
+  historyCount,
   onSend,
   onRetry,
   onClearError,
+  onOpenHistory,
+  onNewChat,
 }: ChatPanelProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (viewportRef.current) {
       viewportRef.current.scrollTo({
@@ -29,9 +38,9 @@ export default function ChatPanel({
       });
     }
   }, [messages]);
+
   return (
     <main className="chat-panel" id="chat-panel">
-      {}
       <header className="chat-header">
         <div className="chat-header-left">
           <span className="chat-header-title">WORKSPACE</span>
@@ -39,12 +48,29 @@ export default function ChatPanel({
           <span className="chat-header-sub">CHAT</span>
         </div>
         <div className="chat-header-right">
+          {messages.length > 0 && (
+            <button
+              className="header-action-btn"
+              onClick={onNewChat}
+              disabled={isLoading}
+              id="header-new-chat-btn"
+            >
+              <Plus size={11} /> NEW CHAT
+            </button>
+          )}
+          <button
+            className="header-action-btn"
+            onClick={onOpenHistory}
+            id="header-history-btn"
+          >
+            <History size={11} /> HISTORY ({historyCount})
+          </button>
           <span className="msg-count">
             {messages.length} {messages.length === 1 ? 'MSG' : 'MSGS'}
           </span>
         </div>
       </header>
-      {}
+
       <div className="message-viewport" ref={viewportRef} id="message-viewport">
         {messages.length === 0 ? (
           <div className="empty-state">
@@ -63,8 +89,8 @@ export default function ChatPanel({
                 answered in real time
               </p>
               <p className="empty-hint">
-                <span className="hint-key">02</span> Portfolio analysis runs as
-                a background job
+                <span className="hint-key">02</span> Import your own Excel, CSV,
+                PDF, or text data in the sidebar
               </p>
               <p className="empty-hint">
                 <span className="hint-key">03</span> Results include markdown
@@ -76,7 +102,7 @@ export default function ChatPanel({
           messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)
         )}
       </div>
-      {}
+
       <ChatInput
         onSend={onSend}
         disabled={isLoading}

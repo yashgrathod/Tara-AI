@@ -1,6 +1,18 @@
 export interface HealthResponse {
   status: 'healthy' | 'unhealthy';
   database: 'connected' | 'disconnected';
+  dataset_id?: string;
+  source_name?: string;
+  is_custom?: boolean;
+  date_range?: {
+    min: string | null;
+    max: string | null;
+  };
+  categories?: string[];
+  llm?: {
+    provider: string;
+    model: string;
+  } | null;
   tables?: {
     transactions: number;
     funds: number;
@@ -9,25 +21,64 @@ export interface HealthResponse {
   };
   error?: string;
 }
+
+export type BackendConnectionState = 'waking' | 'online' | 'offline';
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: number;
-  jobId?: string;
-  jobStatus?: 'running' | 'completed' | 'failed';
   isLoading?: boolean;
 }
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  datasetId: string;
+  datasetLabel: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatMessage[];
+}
+
 export interface AskResponse {
   answer?: string;
-  job_id?: string;
-  status?: 'running' | 'completed' | 'failed';
+  dataset_id?: string;
+  error?: string;
 }
-export interface JobResponse {
-  job_id: string;
-  status: 'pending' | 'running' | 'completed' | 'failed';
-  created_at: string;
-  completed_at: string | null;
-  result: Record<string, unknown> | null;
-  error: string | null;
+
+export interface NormalizedTransaction {
+  id: string;
+  date: string;
+  merchant: string;
+  category: string;
+  amount: number;
+  currency: string;
+  memo: string | null;
+}
+
+export interface NormalizedHolding {
+  fund_id: string;
+  units: number;
+  purchase_date: string;
+  purchase_nav: number;
+}
+
+export interface ParsedUploadPreview {
+  source_name: string;
+  source_columns?: string[];
+  format: 'spreadsheet' | 'unstructured';
+  transaction_count: number;
+  holding_count: number;
+  summary: {
+    total_spend: number;
+    net_spend: number;
+    date_range: { min: string | null; max: string | null };
+    categories: Record<string, number>;
+  };
+  preview_rows: NormalizedTransaction[];
+  transactions: NormalizedTransaction[];
+  holdings: NormalizedHolding[];
+  warnings: string[];
 }

@@ -51,7 +51,7 @@ function extractChartData(text: string) {
 export default function MessageBubble({ message }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
-  const isFailed = message.jobStatus === 'failed';
+  const isFailed = isSystem && message.content.startsWith('**Error:**');
 
   let chartData: { name: string; value: number }[] = [];
   if (!isUser && !isSystem && message.content) {
