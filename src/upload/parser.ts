@@ -70,14 +70,16 @@ const UnstructuredExtractionSchema = z.object({
     .describe('True ONLY if the text contains real financial records, bank/UPI transactions, invoices, receipts, or spending/income logs. False for resumes, essays, stories, code, recipes, or random non-financial text.'),
   transactions: z.array(
     z.object({
-      date: z.string().describe('ISO date YYYY-MM-DD (infer year from context if needed)'),
+      date: z
+        .string()
+        .describe('ISO date YYYY-MM-DD (infer year from context if needed; if no date is mentioned, use today\'s date provided in the prompt)'),
       merchant: z.string().describe('Merchant or payee name'),
       category: z
         .string()
         .describe('Lowercase category: food, transport, subscription, rent, utilities, shopping, health, entertainment, travel, transfer, or uncategorized'),
       amount: z
         .number()
-        .describe('Positive number for spending/debit/outflow; negative number for refund/credit inflow'),
+        .describe('Strict sign convention: POSITIVE (> 0) for money leaving the user (purchases, deductions, investments, or money sent/returned/paid back to someone else); NEGATIVE (< 0) ONLY for money received by the user (salary, incoming transfers, or merchant refunds received)'),
       currency: z.string().default('INR').describe('3-letter currency code such as INR or USD'),
       memo: z.string().nullable().default(null).describe('Short description or reference'),
     }),
@@ -465,6 +467,7 @@ export async function parseUnstructuredText(
     );
   }
 
+  const todayIso = new Date().toISOString().slice(0, 10);
   const extracted: NormalizedTransaction[] = [];
   let sawFinancialContent = false;
 
@@ -474,9 +477,10 @@ export async function parseUnstructuredText(
 If it is NOT a financial document (e.g., resume, essay, code, story, recipe, or random unrelated text), set is_financial_document=false and return transactions=[]. Do NOT invent or force-fit non-financial numbers into transactions.
 
 If it IS a financial document, set is_financial_document=true and extract every financial transaction:
-- Format date strictly as YYYY-MM-DD.
-- Positive amount = money spent / debited / outflow.
-- Negative amount = refund / cashback / credit inflow.
+- Date: Format strictly as YYYY-MM-DD. When no date is mentioned in the text, default to today's date (${todayIso}) instead of guessing an older year (such as 2023).
+- Strict Sign Convention:
+  - Positive amounts (> 0) are ALWAYS money leaving the user (purchases, bills, deductions, investments, AND money sent/returned/paid back to someone else).
+  - Negative amounts (< 0) are ONLY money received by the user (salary, transfers received from someone else, cashback, or merchant refunds received).
 - Do NOT invent transactions not present in the text.
 
 RAW TEXT:
@@ -503,8 +507,8 @@ ${chunk}`;
     type RawExtractedTx = z.infer<typeof UnstructuredExtractionSchema>['transactions'][number];
     const txList = (chunkResult?.transactions || []) as RawExtractedTx[];
     txList.forEach((tx, idx) => {
-      const date = parseDateValue(tx.date);
-      if (!date || !tx.merchant?.trim() || !Number.isFinite(tx.amount) || tx.amount === 0) {
+      const date = parseDateValue(tx.date) || todayIso;
+      if (!tx.merchant?.trim() || !Number.isFinite(tx.amount) || tx.amount === 0) {
         return;
       }
       const merchant = tx.merchant.trim();
