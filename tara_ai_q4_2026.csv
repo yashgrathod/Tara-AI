@@ -1,0 +1,30 @@
+Date,Merchant,Category,Amount,Currency,Memo
+2026-10-01,House Rent,Rent,22000.0,INR,October 2026 apartment rent (10% hike)
+2026-10-03,Swiggy,Food,550.0,INR,Dinner order
+2026-10-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2026-10-06,Cult.fit,Subscriptions,1500.0,INR,New gym membership
+2026-10-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2026-10-10,Mumbai Metro,Transport,200.0,INR,Metro card recharge
+2026-10-12,Tata Power,Utilities,1850.0,INR,Electricity bill
+2026-10-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2026-10-18,Amazon India,Shopping,1600.0,INR,USB-C hub
+2026-10-25,DMart,Groceries,3400.0,INR,Monthly groceries (cooking more)
+2026-11-01,House Rent,Rent,22000.0,INR,November 2026 apartment rent
+2026-11-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2026-11-06,Cult.fit,Subscriptions,1500.0,INR,Monthly gym membership
+2026-11-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2026-11-09,Zomato,Food,650.0,INR,Weekend lunch
+2026-11-12,Tata Power,Utilities,1720.0,INR,Electricity bill
+2026-11-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2026-11-15,Uber,Transport,350.0,INR,Cab ride
+2026-11-24,DMart,Groceries,3600.0,INR,Monthly groceries
+2026-11-28,Myntra,Shopping,1400.0,INR,Casual shirt
+2026-12-01,House Rent,Rent,22000.0,INR,December 2026 apartment rent
+2026-12-04,Swiggy,Food,600.0,INR,Dinner order
+2026-12-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2026-12-06,Cult.fit,Subscriptions,1500.0,INR,Monthly gym membership
+2026-12-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2026-12-10,Tata Power,Utilities,1680.0,INR,Electricity bill
+2026-12-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2026-12-18,Mumbai Metro,Transport,200.0,INR,Metro card recharge
+2026-12-24,DMart,Groceries,3500.0,INR,Monthly groceries

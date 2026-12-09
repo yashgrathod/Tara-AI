@@ -1,0 +1,30 @@
+Date,Merchant,Category,Amount,Currency,Memo
+2025-10-01,House Rent,Rent,20000.0,INR,October 2025 apartment rent
+2025-10-04,Swiggy,Food,1450.0,INR,Weekend dinner order
+2025-10-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2025-10-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2025-10-10,Tata Power,Utilities,1450.0,INR,Electricity bill
+2025-10-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2025-10-15,Zomato,Food,1650.0,INR,Dinner with friends
+2025-10-19,Amazon India,Shopping,3200.0,INR,Mechanical keyboard
+2025-10-22,Uber,Transport,450.0,INR,Airport cab
+2025-10-26,DMart,Groceries,1950.0,INR,Monthly groceries
+2025-11-01,House Rent,Rent,20000.0,INR,November 2025 apartment rent
+2025-11-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2025-11-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2025-11-08,Swiggy,Food,1800.0,INR,Diwali snacks & dinner
+2025-11-11,Tata Power,Utilities,1520.0,INR,Electricity bill
+2025-11-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2025-11-16,Myntra,Shopping,2400.0,INR,Festive wear
+2025-11-20,Zomato,Food,1300.0,INR,Weekend lunch
+2025-11-24,Uber,Transport,380.0,INR,City commute
+2025-11-27,DMart,Groceries,2100.0,INR,Monthly groceries
+2025-12-01,House Rent,Rent,20000.0,INR,December 2025 apartment rent
+2025-12-05,Netflix,Subscriptions,649.0,INR,Monthly streaming plan
+2025-12-07,Spotify,Subscriptions,119.0,INR,Monthly music plan
+2025-12-10,Tata Power,Utilities,1380.0,INR,Electricity bill
+2025-12-12,JioFiber,Utilities,999.0,INR,Broadband bill
+2025-12-14,Swiggy,Food,1550.0,INR,Late night orders
+2025-12-18,Zomato,Food,1250.0,INR,Year-end dinner
+2025-12-22,Mumbai Metro,Transport,320.0,INR,Metro card recharge
+2025-12-26,DMart,Groceries,1950.0,INR,Monthly groceries

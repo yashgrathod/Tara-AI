@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { pool } from '../db/index.js';
 import { cleanMerchant, DEMO_DATASET_ID } from '../db/schema.js';
 
-export function createQueryTransactionsTool(datasetId: string = DEMO_DATASET_ID) {
+export function createQueryTransactionsTool(
+  datasetOrGetter: string | (() => string) = DEMO_DATASET_ID,
+) {
+  const getDatasetId =
+    typeof datasetOrGetter === 'function' ? datasetOrGetter : () => datasetOrGetter;
   return createTool({
     id: 'query-transactions',
     description: `Query the user's personal transaction history stored in Postgres.
@@ -113,6 +117,7 @@ All monetary values are rounded to 2 decimal places.`,
         detectRecurring,
       } = inputData;
 
+      const datasetId = getDatasetId();
       const conditions: string[] = ['dataset_id = $1'];
       const params: unknown[] = [datasetId];
       let paramIndex = 2;

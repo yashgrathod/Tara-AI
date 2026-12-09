@@ -126,6 +126,12 @@ const ConfirmUploadBodySchema = z.object({
   source_columns: z.array(z.string()).max(200).optional().default([]),
   transactions: z.array(NormalizedTransactionSchema).min(1).max(MAX_UPLOAD_ROWS),
   holdings: z.array(NormalizedHoldingSchema).max(500).optional().default([]),
+  mode: z.enum(['replace', 'append']).optional().default('replace'),
+});
+
+const AskHistoryMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().min(1).max(8000),
 });
 
 app.get('/test', (_req, res) => {
@@ -150,7 +156,7 @@ app.post('/ask', async (req: Request, res: Response) => {
   try {
     await initSchemaOnce();
 
-    const { question } = req.body;
+    const { question, history } = req.body;
     if (!question || typeof question !== 'string' || question.trim().length === 0) {
       logEntry.status = 'failure';
       logEntry.error = 'Missing or empty "question" field in request body.';
@@ -159,6 +165,19 @@ app.post('/ask', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Request body must include a non-empty "question" string.' });
       return;
     }
+
+    const parsedHistory = z.array(AskHistoryMessageSchema).max(10).safeParse(history);
+    const messagePayload =
+      parsedHistory.success && parsedHistory.data.length > 0
+        ? [
+            ...parsedHistory.data.map((m) =>
+              m.role === 'user'
+                ? { role: 'user' as const, content: m.content }
+                : { role: 'assistant' as const, content: m.content },
+            ),
+            { role: 'user' as const, content: question },
+          ]
+        : question;
 
     logEntry.question = question;
 
@@ -175,17 +194,18 @@ app.post('/ask', async (req: Request, res: Response) => {
     const primary = getPrimaryModel();
     const fallback = getFallbackModel(primary.provider);
     const modelsToTry = fallback ? [primary, fallback] : [primary];
+    const sessionCtx = { datasetId, mutated: false };
 
     let result: any;
     let lastError: any;
 
     for (const candidate of modelsToTry) {
-      const agent = createTaraAgent(datasetId, candidate.model);
+      const agent = createTaraAgent(sessionCtx, candidate.model);
       const MAX_RETRIES = 2;
 
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         try {
-          result = await agent.generate(question, { maxSteps: 5 });
+          result = await agent.generate(messagePayload, { maxSteps: 5 });
           break;
         } catch (retryErr: any) {
           lastError = retryErr;
@@ -234,14 +254,15 @@ app.post('/ask', async (req: Request, res: Response) => {
         if (step.toolCalls && Array.isArray(step.toolCalls)) {
           for (const toolCall of step.toolCalls) {
             const tc = toolCall as any;
-            const name = tc.toolName || tc.name;
-            const args = tc.args || tc.arguments || {};
+            const payload = tc.payload || tc;
+            const name = payload.toolName || payload.name;
+            const args = payload.args || payload.arguments || {};
             if (!name) continue;
 
             logEntry.tools_called.push(name);
             logEntry.tool_inputs.push({ tool: name, args });
 
-            if (name === 'queryTransactions') {
+            if (name === 'queryTransactions' || name === 'addTransactions') {
               logEntry.db_tables_read.push('transactions');
             } else if (name === 'analyzeInvestments') {
               if (String(args?.analyze_portfolio).toLowerCase() === 'true') {
@@ -259,7 +280,11 @@ app.post('/ask', async (req: Request, res: Response) => {
     logEntry.latency_ms = Date.now() - startTime;
     logRequest(logEntry);
 
-    res.json({ answer: result.text, dataset_id: datasetId });
+    res.json({
+      answer: result.text,
+      dataset_id: sessionCtx.datasetId,
+      dataset_updated: sessionCtx.mutated,
+    });
   } catch (error: any) {
     logEntry.status = 'failure';
     logEntry.error = error?.message || 'Unknown error during agent execution.';
@@ -364,18 +389,23 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
         ? `sess_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
         : requestedSession;
 
-    const { source_name, source_files, source_columns, transactions, holdings } = parsedBody.data;
+    const { source_name, source_files, source_columns, transactions, holdings, mode } =
+      parsedBody.data;
+    const isAppend = mode === 'append' && requestedSession !== DEMO_DATASET_ID;
     const normalizedSourceFiles =
       source_files.length > 0
         ? source_files
         : Array.from(
           new Set(transactions.map((t) => t.source_file || source_name).filter(Boolean)),
         );
+    const appendPrefix = isAppend ? `app_${Date.now().toString(36)}_` : '';
 
     await client.query('BEGIN');
 
-    await client.query(`DELETE FROM transactions WHERE dataset_id = $1`, [datasetId]);
-    await client.query(`DELETE FROM holdings WHERE dataset_id = $1`, [datasetId]);
+    if (!isAppend) {
+      await client.query(`DELETE FROM transactions WHERE dataset_id = $1`, [datasetId]);
+      await client.query(`DELETE FROM holdings WHERE dataset_id = $1`, [datasetId]);
+    }
 
     const CHUNK_SIZE = 500;
     for (let i = 0; i < transactions.length; i += CHUNK_SIZE) {
@@ -397,7 +427,7 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
            source_file = EXCLUDED.source_file`,
         [
           chunk.map(() => datasetId),
-          chunk.map((t) => t.id),
+          chunk.map((t) => `${appendPrefix}${t.id}`),
           chunk.map((t) => t.date),
           chunk.map((t) => t.merchant),
           chunk.map((t) => cleanMerchant(t.merchant)),
@@ -428,13 +458,38 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
       );
     }
 
+    const countsRes = await client.query(
+      `SELECT
+        (SELECT COUNT(*) FROM transactions WHERE dataset_id = $1) AS tx_cnt,
+        (SELECT COUNT(*) FROM holdings WHERE dataset_id = $1) AS hold_cnt`,
+      [datasetId],
+    );
+    const totalTxCount = parseInt(countsRes.rows[0].tx_cnt, 10);
+    const totalHoldCount = parseInt(countsRes.rows[0].hold_cnt, 10);
+
+    let finalSourceName = source_name;
+    let finalSourceFiles = normalizedSourceFiles;
+    if (isAppend) {
+      const existingDs = await client.query(
+        `SELECT source_name, source_files FROM datasets WHERE id = $1`,
+        [datasetId],
+      );
+      const prevFiles: string[] = Array.isArray(existingDs.rows[0]?.source_files)
+        ? existingDs.rows[0].source_files
+        : existingDs.rows[0]?.source_name
+          ? [existingDs.rows[0].source_name]
+          : [];
+      finalSourceFiles = Array.from(new Set([...prevFiles, ...normalizedSourceFiles]));
+      finalSourceName = finalSourceFiles.join(' + ');
+    }
+
     const dsRes = await client.query(
       `INSERT INTO datasets (id, source_name, source_files, source_columns, transaction_count, holding_count, created_at, last_accessed_at, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW(), NOW() + INTERVAL '24 hours')
        ON CONFLICT (id) DO UPDATE SET
          source_name = EXCLUDED.source_name,
          source_files = EXCLUDED.source_files,
-         source_columns = EXCLUDED.source_columns,
+         source_columns = COALESCE(EXCLUDED.source_columns, datasets.source_columns),
          transaction_count = EXCLUDED.transaction_count,
          holding_count = EXCLUDED.holding_count,
          last_accessed_at = NOW(),
@@ -442,11 +497,11 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
        RETURNING expires_at`,
       [
         datasetId,
-        source_name,
-        normalizedSourceFiles.length ? normalizedSourceFiles : null,
+        finalSourceName,
+        finalSourceFiles.length ? finalSourceFiles : null,
         source_columns.length ? source_columns : null,
-        transactions.length,
-        holdings.length,
+        totalTxCount,
+        totalHoldCount,
       ],
     );
 
@@ -454,9 +509,9 @@ app.post('/upload/confirm', async (req: Request, res: Response) => {
 
     res.json({
       dataset_id: datasetId,
-      source_name,
-      transaction_count: transactions.length,
-      holding_count: holdings.length,
+      source_name: finalSourceName,
+      transaction_count: totalTxCount,
+      holding_count: totalHoldCount,
       expires_at: dsRes.rows[0].expires_at,
     });
   } catch (error: any) {

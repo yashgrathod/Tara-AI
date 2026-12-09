@@ -7,6 +7,7 @@ import './UploadModal.css';
 
 interface UploadModalProps {
   isOpen: boolean;
+  isCustomDataset: boolean;
   onClose: () => void;
   onDatasetConfirmed: (sourceName: string, txCount: number) => void;
 }
@@ -17,6 +18,7 @@ const MAX_FILES = 2;
 
 export default function UploadModal({
   isOpen,
+  isCustomDataset,
   onClose,
   onDatasetConfirmed,
 }: UploadModalProps) {
@@ -24,6 +26,7 @@ export default function UploadModal({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [rawText, setRawText] = useState('');
   const [sourceLabel, setSourceLabel] = useState('pasted_transactions.txt');
+  const [confirmMode, setConfirmMode] = useState<'replace' | 'append'>('replace');
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -37,6 +40,7 @@ export default function UploadModal({
     setSelectedFiles([]);
     setRawText('');
     setPreview(null);
+    setConfirmMode('replace');
     setError(null);
     setIsParsing(false);
     setIsConfirming(false);
@@ -157,6 +161,7 @@ export default function UploadModal({
           source_columns: preview.source_columns || [],
           transactions: preview.transactions,
           holdings: preview.holdings,
+          mode: isCustomDataset ? confirmMode : 'replace',
         }),
       });
       const data = await res.json().catch(() => null);
@@ -301,6 +306,28 @@ export default function UploadModal({
 
             {error && <div className="upload-error-box">{error}</div>}
 
+            {isCustomDataset && (
+              <div className="upload-mode-bar" role="group" aria-label="Import mode">
+                <span className="upload-mode-label">SAVE MODE</span>
+                <div className="upload-mode-buttons">
+                  <button
+                    type="button"
+                    className={`upload-mode-btn ${confirmMode === 'replace' ? 'active' : ''}`}
+                    onClick={() => setConfirmMode('replace')}
+                  >
+                    REPLACE SESSION
+                  </button>
+                  <button
+                    type="button"
+                    className={`upload-mode-btn ${confirmMode === 'append' ? 'active' : ''}`}
+                    onClick={() => setConfirmMode('append')}
+                  >
+                    APPEND TO DATASET
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="upload-modal-actions">
               <button className="upload-btn-secondary" onClick={handleClose} disabled={isParsing}>
                 CANCEL
@@ -401,6 +428,28 @@ export default function UploadModal({
             </div>
 
             {error && <div className="upload-error-box">{error}</div>}
+
+            {isCustomDataset && (
+              <div className="upload-mode-bar" role="group" aria-label="Import mode">
+                <span className="upload-mode-label">SAVE MODE</span>
+                <div className="upload-mode-buttons">
+                  <button
+                    type="button"
+                    className={`upload-mode-btn ${confirmMode === 'replace' ? 'active' : ''}`}
+                    onClick={() => setConfirmMode('replace')}
+                  >
+                    REPLACE SESSION
+                  </button>
+                  <button
+                    type="button"
+                    className={`upload-mode-btn ${confirmMode === 'append' ? 'active' : ''}`}
+                    onClick={() => setConfirmMode('append')}
+                  >
+                    APPEND TO DATASET
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="upload-modal-actions">
               <button

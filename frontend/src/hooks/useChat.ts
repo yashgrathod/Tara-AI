@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { ChatMessage, ChatSession, AskResponse } from '../types';
-import { apiUrl, buildApiHeaders, getActiveDatasetId } from '../utils/api';
+import { apiUrl, buildApiHeaders, getActiveDatasetId, setActiveDatasetId } from '../utils/api';
 import {
   clearStoredHistory,
   createSessionId,
@@ -40,12 +40,15 @@ async function readErrorMessage(res: Response): Promise<string> {
   return `Server responded with status ${res.status}`;
 }
 
-async function fetchAsk(question: string): Promise<AskResponse> {
+async function fetchAsk(
+  question: string,
+  historyMessages: { role: 'user' | 'assistant'; content: string }[],
+): Promise<AskResponse> {
   const doRequest = () =>
     fetch(apiUrl('/ask'), {
       method: 'POST',
       headers: buildApiHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, history: historyMessages }),
     });
 
   let res: Response;
@@ -82,7 +85,10 @@ async function fetchAsk(question: string): Promise<AskResponse> {
   return (await res.json()) as AskResponse;
 }
 
-export function useChat(activeDatasetLabel: string = 'DEMO (sample_a)') {
+export function useChat(
+  activeDatasetLabel: string = 'DEMO (sample_a)',
+  onDatasetUpdated?: () => Promise<void> | void,
+) {
   const [history, setHistory] = useState<ChatSession[]>(() => loadChatHistory());
   const [activeSessionId, setActiveSessionId] = useState<string>(() => createSessionId());
   const [sessionCreatedAt, setSessionCreatedAt] = useState<number>(() => Date.now());
@@ -142,7 +148,16 @@ export function useChat(activeDatasetLabel: string = 'DEMO (sample_a)') {
       setIsLoading(true);
 
       try {
-        const data = await fetchAsk(cleanQuestion);
+        const recentHistory = messages
+          .filter((m) => !m.isLoading && (m.role === 'user' || m.role === 'assistant'))
+          .slice(-6)
+          .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
+        const data = await fetchAsk(cleanQuestion, recentHistory);
+        if (data.dataset_updated && data.dataset_id) {
+          setActiveDatasetId(data.dataset_id);
+          await onDatasetUpdated?.();
+        }
         const answerText = data.answer?.trim() || '_No data returned for this query._';
         const assistantMsg: ChatMessage = {
           id: makeId('assistant'),
@@ -170,7 +185,7 @@ export function useChat(activeDatasetLabel: string = 'DEMO (sample_a)') {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, activeSessionId, sessionCreatedAt, persistMessagesToHistory],
+    [isLoading, messages, activeSessionId, sessionCreatedAt, persistMessagesToHistory, onDatasetUpdated],
   );
 
   const clearError = useCallback(() => setError(null), []);

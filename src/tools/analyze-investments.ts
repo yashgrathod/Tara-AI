@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { pool } from '../db/index.js';
 import { DEMO_DATASET_ID } from '../db/schema.js';
 
-export function createAnalyzeInvestmentsTool(datasetId: string = DEMO_DATASET_ID) {
+export function createAnalyzeInvestmentsTool(
+  datasetOrGetter: string | (() => string) = DEMO_DATASET_ID,
+) {
+  const getDatasetId =
+    typeof datasetOrGetter === 'function' ? datasetOrGetter : () => datasetOrGetter;
   return createTool({
     id: 'analyze-investments',
     description: `Analyze the user's mutual fund investments stored in Postgres synchronously.
@@ -78,6 +82,7 @@ All monetary values and percentages are rounded to 2 decimal places.`,
     }),
 
     execute: async (inputData) => {
+      const datasetId = getDatasetId();
       const { fund_name_query, startDate, endDate } = inputData;
       const analyze_portfolio = String(inputData.analyze_portfolio).toLowerCase() === 'true';
 

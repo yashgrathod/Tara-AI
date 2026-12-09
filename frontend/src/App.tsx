@@ -28,7 +28,7 @@ export default function App() {
     loadSession,
     deleteSession,
     clearAllHistory,
-  } = useChat(activeDatasetLabel);
+  } = useChat(activeDatasetLabel, checkHealth);
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -87,6 +87,7 @@ export default function App() {
       />
       <UploadModal
         isOpen={isUploadOpen}
+        isCustomDataset={Boolean(health?.is_custom)}
         onClose={() => setIsUploadOpen(false)}
         onDatasetConfirmed={handleDatasetConfirmed}
       />

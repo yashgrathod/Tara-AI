@@ -422,3 +422,43 @@
   text-overflow: ellipsis;
   color: #555555;
 }
+
+.upload-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e5e5e5;
+  background: #fafafa;
+}
+
+.upload-mode-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #555555;
+}
+
+.upload-mode-buttons {
+  display: inline-flex;
+  border: 1px solid #000000;
+}
+
+.upload-mode-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  background: #ffffff;
+  color: #000000;
+  border: none;
+  cursor: pointer;
+}
+
+.upload-mode-btn.active {
+  background: #000000;
+  color: #ffffff;
+}

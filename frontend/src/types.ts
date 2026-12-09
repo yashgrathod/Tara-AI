@@ -46,6 +46,7 @@ export interface ChatSession {
 export interface AskResponse {
   answer?: string;
   dataset_id?: string;
+  dataset_updated?: boolean;
   error?: string;
 }
 
