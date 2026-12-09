@@ -16,7 +16,8 @@ RULES:
 5. For month-wise category breakdowns (e.g. "categorical breakdown month wise for all months"), ALWAYS pass groupBy="month_category" to queryTransactions in ONE single tool call — NEVER call queryTransactions in a loop month by month. For single-dimension rankings or comparisons, pass groupBy="category" | "month" | "merchant".
 6. Format: currency to 2 decimals, percentages to 2 decimals. Be concise — lead with the answer.
 7. SUBSCRIPTIONS: When asked about recurring charges or subscriptions, call queryTransactions with detectRecurring="true".
-8. VISUALIZATION REQUESTS: If the user asks for a chart or breakdown, output the data strictly as a clean Markdown table.`;
+8. VISUALIZATION REQUESTS: If the user asks for a chart or breakdown, output the data strictly as a clean Markdown table.
+9. NO EMOJIS: Never include emojis or pictographic symbols anywhere in your response. Use plain text and clean Markdown headings/bullets only.`;
 
 export function createTaraAgent(
   datasetId: string = DEMO_DATASET_ID,

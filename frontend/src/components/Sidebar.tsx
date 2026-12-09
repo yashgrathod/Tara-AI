@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Star, Upload, RotateCcw, History } from 'lucide-react';
+import {
+  Star,
+  Upload,
+  RotateCcw,
+  History,
+  Home,
+  CreditCard,
+  ArrowLeftRight,
+  BarChart3,
+  Repeat,
+  TrendingUp,
+} from 'lucide-react';
 import type { BackendConnectionState, HealthResponse } from '../types';
 import './Sidebar.css';
 
@@ -124,15 +135,15 @@ export default function Sidebar({
             : 'What are my top 5 expense categories?';
 
     return [
-      { label: 'RENT ANALYSIS', query: rentQuery, icon: '⌂' },
-      { label: 'MERCHANT SPEND', query: merchantQuery, icon: '◈' },
-      { label: 'PERIOD / M-O-M', query: compareQuery, icon: '⇅' },
-      { label: 'TOP CATEGORIES', query: topCatsQuery, icon: '▤' },
-      { label: 'SUBSCRIPTIONS', query: 'Which recurring subscriptions do I have?', icon: '↻' },
+      { label: 'RENT ANALYSIS', query: rentQuery, Icon: Home },
+      { label: 'MERCHANT SPEND', query: merchantQuery, Icon: CreditCard },
+      { label: 'PERIOD / M-O-M', query: compareQuery, Icon: ArrowLeftRight },
+      { label: 'TOP CATEGORIES', query: topCatsQuery, Icon: BarChart3 },
+      { label: 'SUBSCRIPTIONS', query: 'Which recurring subscriptions do I have?', Icon: Repeat },
       {
         label: 'PORTFOLIO REVIEW',
         query: 'Show me my complete portfolio performance with all holdings.',
-        icon: '△',
+        Icon: TrendingUp,
       },
     ];
   }, [timelineMode, selectedYear, selectedMonthIdx, compareMonthIdx]);
@@ -148,7 +159,7 @@ export default function Sidebar({
 
       <div className="health-monitor" id="health-monitor">
         <div className={`health-pill ${connectionState}`}>
-          <span className="health-dot">{isOnline ? '●' : connectionState === 'waking' ? '◐' : '○'}</span>
+          <span className="health-dot" aria-hidden="true" />
           <span className="health-label">{statusLabel}</span>
         </div>
 
@@ -295,18 +306,20 @@ export default function Sidebar({
       <div className="quick-actions">
         <p className="section-label">QUICK ACTIONS</p>
         <div className="prompt-cards">
-          {prompts.map((prompt) => (
+          {prompts.map(({ label, query, Icon }) => (
             <button
-              key={prompt.label}
+              key={label}
               className="prompt-card"
-              onClick={() => onPromptClick(prompt.query)}
+              onClick={() => onPromptClick(query)}
               disabled={disabled}
-              id={`prompt-${prompt.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+              id={`prompt-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
             >
-              <span className="prompt-icon">{prompt.icon}</span>
+              <span className="prompt-icon">
+                <Icon size={15} strokeWidth={1.75} />
+              </span>
               <div className="prompt-text">
-                <span className="prompt-label">{prompt.label}</span>
-                <span className="prompt-query">{prompt.query}</span>
+                <span className="prompt-label">{label}</span>
+                <span className="prompt-query">{query}</span>
               </div>
             </button>
           ))}

@@ -1,5 +1,5 @@
 import { useState, useRef, type DragEvent, type ChangeEvent } from 'react';
-import { Upload, FileText, X, Check } from 'lucide-react';
+import { Upload, FileText, X, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import type { ParsedUploadPreview } from '../types';
 import { apiUrl, buildApiHeaders, setActiveDatasetId } from '../utils/api';
 import './UploadModal.css';
@@ -233,7 +233,7 @@ export default function UploadModal({
                 CANCEL
               </button>
               <button className="upload-btn-primary" onClick={handleAnalyze} disabled={isParsing}>
-                {isParsing ? 'PARSING...' : 'ANALYZE & PREVIEW →'}
+                {isParsing ? 'PARSING...' : (<>ANALYZE & PREVIEW <ArrowRight size={12} /></>)}
               </button>
             </div>
           </div>
@@ -307,7 +307,7 @@ export default function UploadModal({
                 onClick={() => setPreview(null)}
                 disabled={isConfirming}
               >
-                ← BACK
+                <ArrowLeft size={12} /> BACK
               </button>
               <button
                 className="upload-btn-primary"

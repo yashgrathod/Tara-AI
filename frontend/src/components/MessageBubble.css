@@ -234,3 +234,17 @@
   margin: 0;
   font-style: italic;
 }
+.chart-container {
+  width: 100%;
+  height: 280px;
+  margin-top: 24px;
+  padding: 16px 16px 0 0;
+  border: 1px solid #e5e5e5;
+  background: #ffffff;
+  border-radius: 12px;
+  user-select: none;
+}
+.chart-container svg,
+.chart-container text {
+  user-select: none;
+}

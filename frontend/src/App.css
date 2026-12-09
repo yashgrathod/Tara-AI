@@ -48,7 +48,7 @@ code, pre, kbd {
   background: #cccccc;
 }
 ::selection {
-  background: #000000;
+  background: #2563eb;
   color: #ffffff;
 }
 button {

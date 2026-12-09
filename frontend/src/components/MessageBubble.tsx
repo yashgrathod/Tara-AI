@@ -17,29 +17,37 @@ interface MessageBubbleProps {
   message: ChatMessage;
 }
 
+function stripEmojis(text: string): string {
+  return text.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]+[ \t]*/gu, '');
+}
+
+function cleanLabel(raw: string): string {
+  return raw.replace(/[*_`]/g, '').trim();
+}
+
 function extractChartData(text: string) {
   const data: { name: string; value: number }[] = [];
   const lines = text.split('\n');
   for (const line of lines) {
     const listMatch = line.match(/^(?:-|\*|\d+\.)\s+([^:]+):\s*([$₹€£]?\s*[-]?[\d,]+(?:\.\d+)?)/);
     if (listMatch) {
-      const name = listMatch[1].trim();
+      const name = cleanLabel(listMatch[1]);
       const valStr = listMatch[2].replace(/[,$₹€£\s]/g, '');
       const val = parseFloat(valStr);
-      if (!isNaN(val)) {
+      if (!isNaN(val) && name) {
         data.push({ name, value: val });
       }
       continue;
     }
     if (line.includes('|')) {
-      const parts = line.split('|').filter(p => p.trim() !== '');
+      const parts = line.split('|').filter((p) => p.trim() !== '');
       if (parts.length >= 2) {
-        const col1 = parts[0].trim();
-        const col2 = parts[1].trim();
+        const col1 = cleanLabel(parts[0]);
+        const col2 = cleanLabel(parts[1]);
         if (/^[-:\s]+$/.test(col1) || /^[-:\s]+$/.test(col2)) continue;
         const valStr = col2.replace(/[,$₹€£\s]/g, '');
         const val = parseFloat(valStr);
-        if (!isNaN(val) && isNaN(parseFloat(col1.replace(/[,$₹€£\s]/g, '')))) {
+        if (!isNaN(val) && isNaN(parseFloat(col1.replace(/[,$₹€£\s]/g, ''))) && col1) {
           data.push({ name: col1, value: val });
         }
       }
@@ -52,10 +60,11 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
   const isFailed = isSystem && message.content.startsWith('**Error:**');
+  const displayContent = isUser ? message.content : stripEmojis(message.content);
 
   let chartData: { name: string; value: number }[] = [];
-  if (!isUser && !isSystem && message.content) {
-    chartData = extractChartData(message.content);
+  if (!isUser && !isSystem && displayContent) {
+    chartData = extractChartData(displayContent);
   }
 
   return (
@@ -86,42 +95,42 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
               <span className="ticker-bar" />
               <span className="ticker-bar" />
             </div>
-            <p className="loading-text">{message.content}</p>
+            <p className="loading-text">{displayContent}</p>
           </div>
         ) : isUser ? (
-          <p className="user-text">{message.content}</p>
+          <p className="user-text">{displayContent}</p>
         ) : (
           <div className="markdown-body">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {message.content}
+              {displayContent}
             </ReactMarkdown>
             {chartData.length > 0 && (
-              <div style={{ width: '100%', height: 280, marginTop: 24, padding: '16px 16px 0 0', border: '1px solid #e5e5e5', background: '#ffffff', borderRadius: 12 }}>
+              <div className="chart-container">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 25 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e5e5" />
-                    <XAxis 
-                      dataKey="name" 
+                    <XAxis
+                      dataKey="name"
                       axisLine={{ stroke: '#000000' }}
                       tickLine={{ stroke: '#000000' }}
                       tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                       angle={-15}
                       textAnchor="end"
                     />
-                    <YAxis 
+                    <YAxis
                       axisLine={{ stroke: '#000000' }}
                       tickLine={{ stroke: '#000000' }}
                       tick={{ fill: '#000000', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                     />
-                    <Tooltip 
+                    <Tooltip
                       cursor={{ fill: '#f5f5f5' }}
-                      contentStyle={{ 
-                        background: '#ffffff', 
-                        border: '1px solid #000000', 
+                      contentStyle={{
+                        background: '#ffffff',
+                        border: '1px solid #000000',
                         borderRadius: 0,
                         fontFamily: 'JetBrains Mono',
                         fontSize: 11,
-                        boxShadow: 'none'
+                        boxShadow: 'none',
                       }}
                     />
                     <Bar dataKey="value" fill="#000000" radius={[2, 2, 0, 0]} />

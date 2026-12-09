@@ -64,19 +64,23 @@
   color: #cccccc;
 }
 .health-dot {
-  font-size: 10px;
-  line-height: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
 }
 .health-pill.online .health-dot {
-  color: #ffffff;
+  background: #ffffff;
   animation: pulse-dot 2s ease-in-out infinite;
 }
 .health-pill.waking .health-dot {
-  color: #cccccc;
+  background: #cccccc;
   animation: pulse-dot 1s ease-in-out infinite;
 }
 .health-pill.offline .health-dot {
-  color: #555555;
+  background: transparent;
+  border: 1px solid #555555;
 }
 .health-error-note {
   font-family: 'JetBrains Mono', monospace;
@@ -275,10 +279,12 @@
   cursor: not-allowed;
 }
 .prompt-icon {
-  font-size: 16px;
-  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
+  color: #888888;
 }
 .prompt-text {
   display: flex;
