@@ -72,7 +72,8 @@ const UnstructuredExtractionSchema = z.object({
     z.object({
       date: z
         .string()
-        .describe('ISO date YYYY-MM-DD (infer year from context if needed; if no date is mentioned, use today\'s date provided in the prompt)'),
+        .nullable()
+        .describe('ISO date YYYY-MM-DD ONLY if a date is explicitly written in the text; otherwise null. Never guess or invent a date.'),
       merchant: z.string().describe('Merchant or payee name'),
       category: z
         .string()
@@ -467,7 +468,12 @@ export async function parseUnstructuredText(
     );
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const textHasExplicitDate =
+    /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:\s*,?\s*\d{2,4})?|\b(?:today|yesterday)\b)\b/i.test(
+      trimmed,
+    );
   const extracted: NormalizedTransaction[] = [];
   let sawFinancialContent = false;
 
@@ -477,7 +483,7 @@ export async function parseUnstructuredText(
 If it is NOT a financial document (e.g., resume, essay, code, story, recipe, or random unrelated text), set is_financial_document=false and return transactions=[]. Do NOT invent or force-fit non-financial numbers into transactions.
 
 If it IS a financial document, set is_financial_document=true and extract every financial transaction:
-- Date: Format strictly as YYYY-MM-DD. When no date is mentioned in the text, default to today's date (${todayIso}) instead of guessing an older year (such as 2023).
+- Date: Extract YYYY-MM-DD ONLY if a date is explicitly stated in the text. If NO date is mentioned for a transaction, return null (or "${todayIso}"). NEVER invent or guess any past date.
 - Strict Sign Convention:
   - Positive amounts (> 0) are ALWAYS money leaving the user (purchases, bills, deductions, investments, AND money sent/returned/paid back to someone else).
   - Negative amounts (< 0) are ONLY money received by the user (salary, transfers received from someone else, cashback, or merchant refunds received).
@@ -507,7 +513,7 @@ ${chunk}`;
     type RawExtractedTx = z.infer<typeof UnstructuredExtractionSchema>['transactions'][number];
     const txList = (chunkResult?.transactions || []) as RawExtractedTx[];
     txList.forEach((tx, idx) => {
-      const date = parseDateValue(tx.date) || todayIso;
+      const date = textHasExplicitDate ? parseDateValue(tx.date) || todayIso : todayIso;
       if (!tx.merchant?.trim() || !Number.isFinite(tx.amount) || tx.amount === 0) {
         return;
       }
